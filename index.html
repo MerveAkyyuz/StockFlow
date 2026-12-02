@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="tr" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Akıllı Stok Takip Paneli</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="toastContainer" class="toast-container"></div>
+  <input id="jsonImportInput" type="file" accept="application/json,.json" class="d-none" />
+  <div id="loginPage" class="login-wrapper">
+    <div class="card login-card">
+      <div class="card-body p-4">
+        <div class="text-center mb-4">
+          <div class="brand-icon">📦</div>
+          <h1 class="h2 mb-1">Akıllı Stok Paneli</h1>
+          <p class="text-secondary mb-0">LocalStorage destekli yönetici girişi</p>
+        </div>
+        <form id="loginForm">
+          <div class="mb-3"><label class="form-label">Kullanıcı adı</label><input id="username" class="form-control" value="admin" autocomplete="username" required /></div>
+          <div class="mb-3"><label class="form-label">Şifre</label><input id="password" type="password" class="form-control" value="1234" autocomplete="current-password" required /><small class="text-secondary">Admin: admin / 1234 — Personel: personel / 1234</small></div>
+          <button class="btn btn-primary w-100" type="submit">Panele Giriş Yap</button>
+          <div id="loginError" class="text-danger mt-3 d-none">Kullanıcı adı veya şifre hatalı.</div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="appPage" class="page d-none">
+    <header class="navbar navbar-expand-md d-print-none sticky-top glass-header">
+      <div class="container-xl">
+        <h1 class="navbar-brand navbar-brand-autodark pe-0 pe-md-3">📦 Akıllı Stok Takip Paneli</h1>
+        <span id="roleBadge" class="badge bg-blue-lt ms-2">Admin</span>
+        <div class="navbar-nav flex-row order-md-last ms-auto gap-2">
+          <button id="themeBtn" class="btn btn-outline-secondary btn-icon" title="Tema değiştir">🌙</button>
+          <button id="seedBtn" class="btn btn-outline-primary admin-only">Demo Verileri</button>
+          <button id="logoutBtn" class="btn btn-outline-danger">Çıkış</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="page-wrapper"><div class="page-body"><div class="container-xl">
+      <div id="criticalBanner" class="alert alert-important alert-warning alert-dismissible d-none" role="alert"><div id="criticalBannerText"></div><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="close"></button></div>
+
+      <div class="row row-cards mb-3">
+        <div class="col-sm-6 col-lg"><div class="card stat-card"><div class="card-body"><div class="text-secondary">Toplam Ürün</div><div id="statTotal" class="h1 mb-0">0</div></div></div></div>
+        <div class="col-sm-6 col-lg"><div class="card stat-card"><div class="card-body"><div class="text-secondary">Toplam Stok</div><div id="statStock" class="h1 mb-0">0</div></div></div></div>
+        <div class="col-sm-6 col-lg"><div class="card stat-card success"><div class="card-body"><div class="text-secondary">Toplam Stok Değeri</div><div id="totalStockValue" class="h1 mb-0">0 ₺</div></div></div></div>
+        <div class="col-sm-6 col-lg"><div class="card stat-card warning"><div class="card-body"><div class="text-secondary">Kritik Ürün</div><div id="statCritical" class="h1 mb-0">0</div></div></div></div>
+        <div class="col-sm-6 col-lg"><div class="card stat-card danger"><div class="card-body"><div class="text-secondary">Riskli Ürün</div><div id="statRisk" class="h1 mb-0">0</div></div></div></div>
+      </div>
+
+      <div class="row row-cards">
+        <div class="col-lg-4">
+          <div class="card sticky-card admin-only">
+            <div class="card-header"><h3 class="card-title" id="formTitle">Ürün Ekle</h3></div>
+            <div class="card-body">
+              <form id="productForm">
+                <input type="hidden" id="editId" />
+                <div class="mb-3"><label class="form-label">Ürün adı</label><input id="productName" class="form-control" placeholder="Örn: Kablosuz Mouse" required /></div>
+                <div class="mb-3"><label class="form-label">Kategori</label><select id="category" class="form-select"></select></div>
+                <div class="input-group mb-3"><input id="newCategory" class="form-control" placeholder="Yeni kategori ekle" /><button id="addCategoryBtn" class="btn btn-outline-primary" type="button">Ekle</button></div>
+                <div class="row"><div class="col-6 mb-3"><label class="form-label">Stok</label><input id="stock" type="number" min="0" class="form-control" required /></div><div class="col-6 mb-3"><label class="form-label">Kritik eşik</label><input id="critical" type="number" min="1" class="form-control" value="10" required /></div></div>
+                <div class="mb-3"><label class="form-label">Ürün durumu</label><select id="status" class="form-select"><option>Aktif</option><option>Pasif</option><option>Tedarik Bekliyor</option></select></div>
+                <div class="mb-3"><label for="productPrice" class="form-label">Ürün Fiyatı (₺)</label><input id="productPrice" type="number" class="form-control" placeholder="Örn: 250" min="0" step="0.01" required /></div>
+                <div class="mb-3"><label class="form-label">Ürün görseli</label><input id="imageInput" type="file" accept="image/*" class="form-control" /><div class="preview-box mt-2"><img id="imagePreview" alt="Önizleme" /><span id="previewText">Görsel seçilmedi</span></div><button id="removeImageBtn" type="button" class="btn btn-sm btn-outline-danger mt-2 d-none">Görseli Kaldır</button></div>
+                <div class="d-flex gap-2"><button class="btn btn-primary flex-fill" type="submit">Kaydet</button><button id="cancelEditBtn" class="btn btn-outline-secondary d-none" type="button">Vazgeç</button></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card mt-3 admin-only">
+            <div class="card-header"><h3 class="card-title">Stok Giriş / Çıkış</h3></div>
+            <div class="card-body">
+              <form id="movementForm">
+                <div class="mb-2"><select id="movementProduct" class="form-select"></select></div>
+                <div class="row"><div class="col-6 mb-2"><select id="movementType" class="form-select"><option value="in">Giriş</option><option value="out">Çıkış</option><option value="return">İade</option><option value="waste">Fire/Kayıp</option></select></div><div class="col-6 mb-2"><input id="movementAmount" type="number" min="1" class="form-control" placeholder="Adet" required /></div></div>
+                <input id="movementNote" class="form-control mb-2" placeholder="Not (opsiyonel)" />
+                <button class="btn btn-outline-primary w-100" type="submit">Hareket Ekle</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-8">
+          <div class="card mb-3"><div class="card-header"><h3 class="card-title">Ürün Arama ve Filtreleme</h3></div><div class="card-body"><div class="row g-2"><div class="col-md-5"><input id="searchInput" class="form-control" placeholder="Ürün adı veya kategori ara..." /></div><div class="col-md-3"><select id="filterCategory" class="form-select"><option value="">Tüm kategoriler</option></select></div><div class="col-md-2"><select id="filterStatus" class="form-select"><option value="">Tüm durumlar</option><option>Aktif</option><option>Pasif</option><option>Tedarik Bekliyor</option></select></div><div class="col-md-2"><select id="filterRisk" class="form-select"><option value="">Tüm riskler</option><option value="critical">Kritik</option><option value="risk">Riskli</option><option value="safe">Güvenli</option></select></div></div></div></div>
+
+          <div class="card mb-3"><div class="card-header"><h3 class="card-title">Veri / Rapor İşlemleri</h3></div><div class="card-body"><div class="d-flex flex-wrap gap-2"><button id="exportJsonBtn" class="btn btn-outline-success">JSON Dışa Aktar</button><button id="importJsonBtn" class="btn btn-outline-success admin-only">JSON İçe Aktar</button><button id="exportCsvBtn" class="btn btn-outline-info">CSV Rapor Al</button><button id="printBtn" class="btn btn-outline-secondary">Yazdır / PDF</button></div></div></div>
+
+          <div class="card mb-3"><div class="card-header"><h3 class="card-title">Ürün Listesi</h3></div><div class="table-responsive"><table class="table table-vcenter card-table table-hover"><thead><tr><th>Ürün</th><th>Kategori</th><th>Stok</th><th>Fiyat</th><th>Toplam Değer</th><th>Durum</th><th>Akıllı Analiz</th><th>Tarih</th><th class="text-end">İşlem</th></tr></thead><tbody id="productTable"></tbody></table></div></div>
+
+          <div class="row row-cards">
+            <div class="col-md-6"><div class="card"><div class="card-header"><h3 class="card-title">Kategoriye Göre Stok</h3></div><div class="card-body"><canvas id="categoryChart" height="230"></canvas></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-header"><h3 class="card-title">Stok Durumu Dağılımı</h3></div><div class="card-body"><canvas id="riskChart" height="230"></canvas></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-header"><h3 class="card-title">Kategoriye Göre Stok Değeri</h3></div><div class="card-body"><canvas id="valueChart" height="230"></canvas></div></div></div>
+            <div class="col-md-6"><div class="card"><div class="card-header"><h3 class="card-title">En Değerli Ürünler</h3></div><div class="card-body"><canvas id="topValueChart" height="230"></canvas></div></div></div>
+          </div>
+
+          <div class="card mt-3"><div class="card-header"><h3 class="card-title">Stok Hareket Geçmişi</h3><button id="clearHistoryBtn" class="btn btn-sm btn-outline-danger ms-auto admin-only">Geçmişi Temizle</button></div><div class="list-group list-group-flush" id="historyList"></div></div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="modal modal-blur fade" id="detailModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Ürün Detayı</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="detailModalBody"></div></div></div></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/js/tabler.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
